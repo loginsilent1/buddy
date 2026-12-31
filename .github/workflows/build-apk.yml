@@ -134,14 +134,14 @@ jobs:
           PLUS_STORE_GATE: 'false'
         run: |
           set -o pipefail
-          ./gradlew assembleProdDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log
-          if [ ${PIPESTATUS[0]} -ne 0 ]; then
+          ./gradlew assembleProdDebug --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-build.log"
+          status=${PIPESTATUS[0]}
+          if [ $status -ne 0 ]; then
             # Extract error lines only (keeps the file small enough to upload as artifact)
-            grep -E "FAILED|ERROR|error:|What went wrong|Caused by|Execution failed|> Task.*FAILED" /tmp/gradle-build.log > /tmp/gradle-errors.log
-            echo "=== Last 50 lines ===" >> /tmp/gradle-errors.log
-            tail -50 /tmp/gradle-build.log >> /tmp/gradle-errors.log
-            cp /tmp/gradle-errors.log /tmp/gradle-build-failed.log
-            cat /tmp/gradle-build-failed.log
+            grep -E "FAILED|ERROR|error:|What went wrong|Caused by|Execution failed|> Task.*FAILED" "$GITHUB_WORKSPACE/gradle-build.log" > "$GITHUB_WORKSPACE/gradle-errors.log"
+            echo "=== Last 80 lines ===" >> "$GITHUB_WORKSPACE/gradle-errors.log"
+            tail -80 "$GITHUB_WORKSPACE/gradle-build.log" >> "$GITHUB_WORKSPACE/gradle-errors.log"
+            cat "$GITHUB_WORKSPACE/gradle-errors.log"
             exit 1
           fi
 
@@ -154,11 +154,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Upload build log on failure
+      - name: Upload build error log
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gradle-build-log
-          path: /tmp/gradle-build-failed.log
+          name: gradle-build-errors
+          path: gradle-errors.log
           if-no-files-found: ignore
           retention-days: 7
