@@ -134,20 +134,28 @@ jobs:
           PLUS_STORE_GATE: 'false'
         run: |
           set -o pipefail
-          ./gradlew assembleProdRelease --no-daemon 2>&1 | tee /tmp/gradle-build.log
-          # If the build fails, surface the error tail in annotations so it's
-          # visible even when full log download is unavailable.
+          ./gradlew assembleProdRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log
           if [ ${PIPESTATUS[0]} -ne 0 ]; then
-            echo "::error::Gradle build failed"
-            echo "::error::Last 60 lines of build output:"
-            tail -60 /tmp/gradle-build.log | sed 's/^/::error::/'
+            echo "Gradle build failed. Last 80 lines:" >> "$GITHUB_STEP_SUMMARY"
+            tail -80 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY"
+            cp /tmp/gradle-build.log /tmp/gradle-build-failed.log
             exit 1
           fi
 
       - name: Upload APK artifact
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: pocketbuddy-release-apk
           path: pocketbuddy/android/app/build/outputs/apk/prod/release/app-prod-release.apk
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gradle-build-log
+          path: /tmp/gradle-build-failed.log
+          if-no-files-found: ignore
+          retention-days: 7
