@@ -56,6 +56,14 @@ jobs:
         working-directory: pocketbuddy
         run: INIT_CWD="$GITHUB_WORKSPACE/pocketbuddy" node node_modules/react-native-enriched-markdown/postinstall.mjs
 
+      - name: Derive the rnllama variant allowlist
+        working-directory: pocketbuddy
+        run: |
+          set -euo pipefail
+          VARIANTS=$(node scripts/verify-android-payload.js --print-variants)
+          echo "Declared allowlist: $VARIANTS"
+          echo "ORG_GRADLE_PROJECT_rnllamaVariants=$VARIANTS" >> "$GITHUB_ENV"
+
       - name: Create .env
         working-directory: pocketbuddy
         run: |
@@ -79,6 +87,47 @@ jobs:
           GOOGLE_IOS_CLIENT_ID=${{ vars.GOOGLE_IOS_CLIENT_ID }}
           GOOGLE_WEB_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
           EOL
+
+      - name: Write google-services.json
+        working-directory: pocketbuddy
+        run: |
+          # The com.google.gms.google-services plugin is applied in
+          # android/app/build.gradle and fails the build if google-services.json
+          # is missing. Use the GOOGLE_SERVICES_JSON secret if provided;
+          # otherwise write a minimal placeholder so the build can complete
+          # (suitable for testing — not for publishing to Play Store).
+          if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+            echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "Using provided google-services.json"
+          else
+            cat > android/app/google-services.json << 'JSON'
+            {
+              "project_info": {
+                "project_number": "000000000000",
+                "project_id": "pocketbuddy-test",
+                "storage_bucket": "pocketbuddy-test.appspot.com"
+              },
+              "client": [
+                {
+                  "client_info": {
+                    "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+                    "android_client_info": {
+                      "package_name": "com.pocketbuddy"
+                    }
+                  },
+                  "oauth_client": [],
+                  "api_key": [
+                    {
+                      "current_key": "AIzaSyDUMMYKEY0000000000000000000000000"
+                    }
+                  ]
+                }
+              ],
+              "configuration_version": "1"
+            }
+            JSON
+            echo "Wrote placeholder google-services.json (set GOOGLE_SERVICES_JSON secret for real Firebase)"
+          fi
 
       - name: Build release APK
         working-directory: pocketbuddy/android
