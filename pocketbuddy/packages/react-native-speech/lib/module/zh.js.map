@@ -1,0 +1,1 @@
+{"version":3,"names":["chineseToKokoroPhonemes","registerKokoroG2P"],"sourceRoot":"../../src","sources":["zh.ts"],"mappings":";;AAAA;AACA;AACA;AACA;AACA;AACA;AACA;AACA,SAAQA,uBAAuB,QAAO,6BAA0B;AAChE,SAAQC,iBAAiB,QAAO,iCAA8B;AAE9DA,iBAAiB,CAAC,IAAI,EAAED,uBAAuB,CAAC;AAEhD,SAAQA,uBAAuB","ignoreList":[]}

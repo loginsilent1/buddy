@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -28 168 168">
+  <g id="badge">
+    <path id="badge-shape" d="M36 12 H76 A24 24 0 0 1 100 36 V76 A24 24 0 0 1 76 100 H36 A24 24 0 0 1 12 76 V36 A24 24 0 0 1 36 12 Z" fill="#5B7CFF"/>
+  </g>
+  <g id="buddy">
+    <path id="eye-left" d="M44 42.5 A4.5 4.5 0 1 0 44 51.5 A4.5 4.5 0 1 0 44 42.5 Z" fill="#FFFFFF"/>
+    <path id="eye-right" d="M68 42.5 A4.5 4.5 0 1 0 68 51.5 A4.5 4.5 0 1 0 68 42.5 Z" fill="#FFFFFF"/>
+    <path id="smile" d="M43 63 Q56 75 69 63 Q56 68 43 63 Z" fill="#FFFFFF"/>
+  </g>
+</svg>
