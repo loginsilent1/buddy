@@ -127,18 +127,21 @@ jobs:
             echo "Wrote placeholder google-services.json (set GOOGLE_SERVICES_JSON secret for real Firebase)"
           fi
 
-      - name: Build release APK
+      - name: Build APK
         working-directory: pocketbuddy/android
         env:
           GRADLE_USER_HOME: ${{ runner.temp }}/.gradle
           PLUS_STORE_GATE: 'false'
         run: |
           set -o pipefail
-          ./gradlew assembleProdRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log
+          ./gradlew assembleProdDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log
           if [ ${PIPESTATUS[0]} -ne 0 ]; then
-            echo "Gradle build failed. Last 80 lines:" >> "$GITHUB_STEP_SUMMARY"
-            tail -80 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY"
-            cp /tmp/gradle-build.log /tmp/gradle-build-failed.log
+            # Extract error lines only (keeps the file small enough to upload as artifact)
+            grep -E "FAILED|ERROR|error:|What went wrong|Caused by|Execution failed|> Task.*FAILED" /tmp/gradle-build.log > /tmp/gradle-errors.log
+            echo "=== Last 50 lines ===" >> /tmp/gradle-errors.log
+            tail -50 /tmp/gradle-build.log >> /tmp/gradle-errors.log
+            cp /tmp/gradle-errors.log /tmp/gradle-build-failed.log
+            cat /tmp/gradle-build-failed.log
             exit 1
           fi
 
@@ -146,8 +149,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: pocketbuddy-release-apk
-          path: pocketbuddy/android/app/build/outputs/apk/prod/release/app-prod-release.apk
+          name: pocketbuddy-apk
+          path: pocketbuddy/android/app/build/outputs/apk/prod/debug/app-prod-debug.apk
           if-no-files-found: ignore
           retention-days: 30
 
