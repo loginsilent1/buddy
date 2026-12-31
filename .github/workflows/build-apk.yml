@@ -97,11 +97,10 @@ jobs:
           # otherwise write a minimal placeholder so the build can complete
           # (suitable for testing — not for publishing to Play Store).
           if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
-            echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
             echo "Using provided google-services.json"
           else
-            cat > android/app/google-services.json << 'JSON'
-            {
+            printf '%s' '{
               "project_info": {
                 "project_number": "000000000000",
                 "project_id": "pocketbuddy-test",
@@ -124,8 +123,7 @@ jobs:
                 }
               ],
               "configuration_version": "1"
-            }
-            JSON
+            }' > android/app/google-services.json
             echo "Wrote placeholder google-services.json (set GOOGLE_SERVICES_JSON secret for real Firebase)"
           fi
 
