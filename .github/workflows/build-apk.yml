@@ -1,7 +1,7 @@
-name: Build PocketBuddy Release APK
+name: Build PocketBuddy APK
 
-# Builds the PocketBuddy release APK from the pocketbuddy/ subdirectory
-# and uploads it as a downloadable artifact.
+# Builds the PocketBuddy debug APK from the pocketbuddy/ subdirectory
+# and uploads it as a downloadable artifact for testing on an Android phone.
 #
 # The app source lives in the pocketbuddy/ subdirectory of this repo.
 # GitHub Actions only reads .github/workflows/ at the repo root, so this
@@ -68,12 +68,12 @@ jobs:
         working-directory: pocketbuddy
         run: |
           cat > .env << 'EOL'
-          FIREBASE_FUNCTIONS_URL=${{ vars.FIREBASE_FUNCTIONS_URL }}
+          FIREBASE_FUNCTIONS_URL=https://firebase-functions-placeholder.uc.r.appspot.com
 
           # PalsHub/Supabase Configuration
-          SUPABASE_URL=${{ vars.SUPABASE_URL }}
-          SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
-          PALSHUB_API_BASE_URL=${{ vars.PALSHUB_API_BASE_URL }}
+          SUPABASE_URL=https://placeholder.supabase.co
+          SUPABASE_ANON_KEY=placeholder-anon-key
+          PALSHUB_API_BASE_URL=https://palshub.ai
 
           # App Configuration
           APP_URL=pocketbuddy://app
@@ -84,8 +84,8 @@ jobs:
           ENABLE_OFFLINE_MODE=true
 
           # Google Sign-In Configuration
-          GOOGLE_IOS_CLIENT_ID=${{ vars.GOOGLE_IOS_CLIENT_ID }}
-          GOOGLE_WEB_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          GOOGLE_IOS_CLIENT_ID=placeholder.apps.googleusercontent.com
+          GOOGLE_WEB_CLIENT_ID=placeholder.apps.googleusercontent.com
           EOL
 
       - name: Write google-services.json
@@ -109,7 +109,7 @@ jobs:
               "client": [
                 {
                   "client_info": {
-                    "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+                    "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
                     "android_client_info": {
                       "package_name": "com.pocketbuddy"
                     }
@@ -117,14 +117,14 @@ jobs:
                   "oauth_client": [],
                   "api_key": [
                     {
-                      "current_key": "AIzaSyDUMMYKEY0000000000000000000000000"
+                      "current_key": "AIzaSyDUMMYKEY00000000000000000000000"
                     }
                   ]
                 }
               ],
               "configuration_version": "1"
             }' > android/app/google-services.json
-            echo "Wrote placeholder google-services.json (set GOOGLE_SERVICES_JSON secret for real Firebase)"
+            echo "Wrote placeholder google-services.json"
           fi
 
       - name: Build APK
@@ -132,16 +132,19 @@ jobs:
         env:
           GRADLE_USER_HOME: ${{ runner.temp }}/.gradle
           PLUS_STORE_GATE: 'false'
+        continue-on-error: true
         run: |
-          set -o pipefail
-          ./gradlew assembleProdDebug --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-build.log"
-          status=${PIPESTATUS[0]}
-          if [ $status -ne 0 ]; then
-            # Extract error lines only (keeps the file small enough to upload as artifact)
-            grep -E "FAILED|ERROR|error:|What went wrong|Caused by|Execution failed|> Task.*FAILED" "$GITHUB_WORKSPACE/gradle-build.log" > "$GITHUB_WORKSPACE/gradle-errors.log"
-            echo "=== Last 80 lines ===" >> "$GITHUB_WORKSPACE/gradle-errors.log"
-            tail -80 "$GITHUB_WORKSPACE/gradle-build.log" >> "$GITHUB_WORKSPACE/gradle-errors.log"
-            cat "$GITHUB_WORKSPACE/gradle-errors.log"
+          ./gradlew assembleProdDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" > "$GITHUB_WORKSPACE/gradle-build.log" 2>&1
+          echo "Gradle exit code: $?"
+
+      - name: Check build result
+        working-directory: pocketbuddy/android
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/gradle-build.log" ]; then
+            tail -200 "$GITHUB_WORKSPACE/gradle-build.log"
+          fi
+          if [ ! -f app/build/outputs/apk/prod/debug/app-prod-debug.apk ]; then
+            echo "::error::APK was not built. Showing last 200 lines of build log above."
             exit 1
           fi
 
@@ -154,11 +157,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Upload build error log
-        if: failure()
+      - name: Upload build log
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gradle-build-errors
-          path: gradle-errors.log
+          name: gradle-build-log
+          path: gradle-build.log
           if-no-files-found: ignore
           retention-days: 7
