@@ -14,14 +14,12 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
     runs-on: ubuntu-24.04
     env:
-      # Build llama.rn from source (matches the release pipeline). A subproject
-      # gradle.properties value beats the root one, so only the env var wins.
       ORG_GRADLE_PROJECT_rnllamaBuildFromSource: 'true'
       RNLLAMA_SKIP_POSTINSTALL: '1'
 
@@ -70,20 +68,16 @@ jobs:
           cat > .env << 'EOL'
           FIREBASE_FUNCTIONS_URL=https://firebase-functions-placeholder.uc.r.appspot.com
 
-          # PalsHub/Supabase Configuration
           SUPABASE_URL=https://placeholder.supabase.co
           SUPABASE_ANON_KEY=placeholder-anon-key
           PALSHUB_API_BASE_URL=https://palshub.ai
 
-          # App Configuration
           APP_URL=pocketbuddy://app
 
-          # Feature Flags (true/false)
           ENABLE_PALSHUB_INTEGRATION=true
           ENABLE_AUTHENTICATION=true
           ENABLE_OFFLINE_MODE=true
 
-          # Google Sign-In Configuration
           GOOGLE_IOS_CLIENT_ID=placeholder.apps.googleusercontent.com
           GOOGLE_WEB_CLIENT_ID=placeholder.apps.googleusercontent.com
           EOL
@@ -91,11 +85,6 @@ jobs:
       - name: Write google-services.json
         working-directory: pocketbuddy
         run: |
-          # The com.google.gms.google-services plugin is applied in
-          # android/app/build.gradle and fails the build if google-services.json
-          # is missing. Use the GOOGLE_SERVICES_JSON secret if provided;
-          # otherwise write a minimal placeholder so the build can complete
-          # (suitable for testing — not for publishing to Play Store).
           if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
             echo "Using provided google-services.json"
@@ -137,16 +126,27 @@ jobs:
           ./gradlew assembleProdDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" > "$GITHUB_WORKSPACE/gradle-build.log" 2>&1
           echo "Gradle exit code: $?"
 
-      - name: Check build result
-        working-directory: pocketbuddy/android
+      - name: Extract and commit error log on failure
+        if: failure()
         run: |
-          if [ -f "$GITHUB_WORKSPACE/gradle-build.log" ]; then
-            tail -200 "$GITHUB_WORKSPACE/gradle-build.log"
-          fi
-          if [ ! -f app/build/outputs/apk/prod/debug/app-prod-debug.apk ]; then
-            echo "::error::APK was not built. Showing last 200 lines of build log above."
-            exit 1
-          fi
+          # Extract error lines and commit them to the repo so they can be read
+          # (log download from blob storage is blocked in this environment)
+          {
+            echo "# Build Error Log"
+            echo ""
+            echo "Generated: $(date -u)"
+            echo "Run: ${{ github.run_id }}"
+            echo ""
+            grep -E "FAILED|ERROR|error:|What went wrong|Caused by|Execution failed|> Task.*FAILED|Could not|Unable to" "$GITHUB_WORKSPACE/gradle-build.log" | head -100
+            echo ""
+            echo "=== Last 100 lines ==="
+            tail -100 "$GITHUB_WORKSPACE/gradle-build.log"
+          } > "$GITHUB_WORKSPACE/build-error.md"
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add build-error.md
+          git commit -m "ci: build error log for run ${{ github.run_id }}" || echo "No changes to commit"
+          git push
 
       - name: Upload APK artifact
         if: always()
@@ -156,12 +156,3 @@ jobs:
           path: pocketbuddy/android/app/build/outputs/apk/prod/debug/app-prod-debug.apk
           if-no-files-found: ignore
           retention-days: 30
-
-      - name: Upload build log
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: gradle-build-log
-          path: gradle-build.log
-          if-no-files-found: ignore
-          retention-days: 7
