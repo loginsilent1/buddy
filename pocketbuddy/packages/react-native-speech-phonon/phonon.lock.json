@@ -1,0 +1,28 @@
+{
+  "upstream": {
+    "repo": "gradium-ai/xn-ptts",
+    "tag": "v0.4.0",
+    "commit": "f07d7952db0c6127d5e4bc3f41c82b3304b6b5aa",
+    "coreml": {
+      "asset": "phonon-31m-en-coreml.zip",
+      "sha256": "10f3a99fd39256db44f826267ef21d78cca959b16c0554926344c09fde27b436"
+    }
+  },
+  "arm64Features": "+dotprod,+fp16",
+  "binaries": {
+    "release": "phonon-bin-v0.4.0-r2",
+    "android": {
+      "asset": "phonon-android-0.4.0-r2.zip",
+      "sha256": "005be447b7ff6e4cd8201dc9cedc163bc5d8769f3d3ea2ef8461a14a921ebbf9",
+      "abis": [
+        "arm64-v8a",
+        "x86_64"
+      ]
+    },
+    "ios": {
+      "asset": "phonon-ios-0.4.0-r2.xcframework.zip",
+      "sha256": "ad5b03b8a72e3a84637be9a25a5ba6cecc73c2bbc74e4815ed512ffda705231f"
+    },
+    "repo": "a-ghorbani/react-native-speech"
+  }
+}

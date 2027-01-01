@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="168"
+    android:viewportHeight="168">
+    <group
+        android:translateX="28"
+        android:translateY="28">
+        <group
+            android:name="badge">
+            <path
+                android:name="badge-shape"
+                android:fillColor="#4A6CF7"
+                android:pathData="M36 12 H76 A24 24 0 0 1 100 36 V76 A24 24 0 0 1 76 100 H36 A24 24 0 0 1 12 76 V36 A24 24 0 0 1 36 12 Z" />
+        </group>
+        <group
+            android:name="buddy">
+            <path
+                android:name="eye-left"
+                android:fillColor="#16213E"
+                android:pathData="M44 42.5 A4.5 4.5 0 1 0 44 51.5 A4.5 4.5 0 1 0 44 42.5 Z" />
+            <path
+                android:name="eye-right"
+                android:fillColor="#16213E"
+                android:pathData="M68 42.5 A4.5 4.5 0 1 0 68 51.5 A4.5 4.5 0 1 0 68 42.5 Z" />
+            <path
+                android:name="smile"
+                android:fillColor="#16213E"
+                android:pathData="M43 63 Q56 75 69 63 Q56 68 43 63 Z" />
+        </group>
+    </group>
+</vector>

@@ -1,0 +1,1 @@
+{"version":3,"names":["lookupTable","entries","Object","freeze","assign","create"],"sourceRoot":"../../../src","sources":["utils/lookupTable.ts"],"mappings":";;AAAA;AACA;AACA;AACA;AACA;AACA,OAAO,SAASA,WAAWA,CACzBC,OAA0B,EACG;EAC7B,OAAOC,MAAM,CAACC,MAAM,CAACD,MAAM,CAACE,MAAM,CAACF,MAAM,CAACG,MAAM,CAAC,IAAI,CAAC,EAAEJ,OAAO,CAAC,CAAC;AACnE","ignoreList":[]}

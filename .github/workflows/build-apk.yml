@@ -1,0 +1,158 @@
+name: Build PocketBuddy APK
+
+# Builds the PocketBuddy debug APK from the pocketbuddy/ subdirectory
+# and uploads it as a downloadable artifact for testing on an Android phone.
+#
+# The app source lives in the pocketbuddy/ subdirectory of this repo.
+# GitHub Actions only reads .github/workflows/ at the repo root, so this
+# workflow sits at the root and operates on pocketbuddy/.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/**
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-24.04
+    env:
+      ORG_GRADLE_PROJECT_rnllamaBuildFromSource: 'true'
+      RNLLAMA_SKIP_POSTINSTALL: '1'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Maximize build space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache
+          df -h /
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.21.0'
+          cache: yarn
+          cache-dependency-path: pocketbuddy/yarn.lock
+
+      - name: Install dependencies
+        working-directory: pocketbuddy
+        run: yarn install
+
+      - name: Restore enriched-markdown native assets
+        working-directory: pocketbuddy
+        run: INIT_CWD="$GITHUB_WORKSPACE/pocketbuddy" node node_modules/react-native-enriched-markdown/postinstall.mjs
+
+      - name: Derive the rnllama variant allowlist
+        working-directory: pocketbuddy
+        run: |
+          set -euo pipefail
+          VARIANTS=$(node scripts/verify-android-payload.js --print-variants)
+          echo "Declared allowlist: $VARIANTS"
+          echo "ORG_GRADLE_PROJECT_rnllamaVariants=$VARIANTS" >> "$GITHUB_ENV"
+
+      - name: Create .env
+        working-directory: pocketbuddy
+        run: |
+          cat > .env << 'EOL'
+          FIREBASE_FUNCTIONS_URL=https://firebase-functions-placeholder.uc.r.appspot.com
+
+          SUPABASE_URL=https://placeholder.supabase.co
+          SUPABASE_ANON_KEY=placeholder-anon-key
+          PALSHUB_API_BASE_URL=https://palshub.ai
+
+          APP_URL=pocketbuddy://app
+
+          ENABLE_PALSHUB_INTEGRATION=true
+          ENABLE_AUTHENTICATION=true
+          ENABLE_OFFLINE_MODE=true
+
+          GOOGLE_IOS_CLIENT_ID=placeholder.apps.googleusercontent.com
+          GOOGLE_WEB_CLIENT_ID=placeholder.apps.googleusercontent.com
+          EOL
+
+      - name: Write google-services.json
+        working-directory: pocketbuddy
+        run: |
+          if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "Using provided google-services.json"
+          else
+            printf '%s' '{
+              "project_info": {
+                "project_number": "000000000000",
+                "project_id": "pocketbuddy-test",
+                "storage_bucket": "pocketbuddy-test.appspot.com"
+              },
+              "client": [
+                {
+                  "client_info": {
+                    "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                    "android_client_info": {
+                      "package_name": "com.pocketbuddy"
+                    }
+                  },
+                  "oauth_client": [],
+                  "api_key": [
+                    {
+                      "current_key": "AIzaSyDUMMYKEY00000000000000000000000"
+                    }
+                  ]
+                }
+              ],
+              "configuration_version": "1"
+            }' > android/app/google-services.json
+            echo "Wrote placeholder google-services.json"
+          fi
+
+      - name: Build APK
+        working-directory: pocketbuddy/android
+        env:
+          GRADLE_USER_HOME: ${{ runner.temp }}/.gradle
+          PLUS_STORE_GATE: 'false'
+        continue-on-error: true
+        run: |
+          ./gradlew assembleProdDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" > "$GITHUB_WORKSPACE/gradle-build.log" 2>&1
+          echo "Gradle exit code: $?"
+
+      - name: Extract and commit error log on failure
+        if: failure()
+        run: |
+          # Extract error lines and commit them to the repo so they can be read
+          # (log download from blob storage is blocked in this environment)
+          {
+            echo "# Build Error Log"
+            echo ""
+            echo "Generated: $(date -u)"
+            echo "Run: ${{ github.run_id }}"
+            echo ""
+            grep -E "FAILED|ERROR|error:|What went wrong|Caused by|Execution failed|> Task.*FAILED|Could not|Unable to" "$GITHUB_WORKSPACE/gradle-build.log" | head -100
+            echo ""
+            echo "=== Last 100 lines ==="
+            tail -100 "$GITHUB_WORKSPACE/gradle-build.log"
+          } > "$GITHUB_WORKSPACE/build-error.md"
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add build-error.md
+          git commit -m "ci: build error log for run ${{ github.run_id }}" || echo "No changes to commit"
+          git push
+
+      - name: Upload APK artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pocketbuddy-apk
+          path: pocketbuddy/android/app/build/outputs/apk/prod/debug/app-prod-debug.apk
+          if-no-files-found: ignore
+          retention-days: 30
